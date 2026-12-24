@@ -241,13 +241,68 @@ function sFanfare(){ const n=[[523,0],[659,0.12],[784,0.24],[1047,0.38]]; n.forE
 let VOICES=[];
 function loadVoices(){ try{VOICES=speechSynthesis.getVoices()||[];}catch(e){VOICES=[];} }
 loadVoices(); try{speechSynthesis.onvoiceschanged=loadVoices;}catch(e){}
-/* Fo speaker fix: works however the page is opened */
-(function(){ if(window.__foSpk||!('speechSynthesis' in window))return; window.__foSpk=1; var un=false;
-function warm(){ if(un)return; try{ var u=new SpeechSynthesisUtterance(' '); u.volume=0; window.__foW=u; speechSynthesis.speak(u); un=true; }catch(e){} }
+/* Fo speaker fix v2: వాక్యం వాక్యంగా చదివే క్యూ — పొడవైన టెక్స్ట్ కూడా పూర్తిగా వినిపిస్తుంది */
+(function(){ if(window.__foSpk||!('speechSynthesis' in window))return; window.__foSpk=1;
+function warm(){ try{ if(!window.__foW){ var u=new SpeechSynthesisUtterance(' '); u.volume=0; window.__foW=u; speechSynthesis.speak(u); } }catch(e){} }
 ['pointerdown','touchstart','click','keydown'].forEach(function(ev){ document.addEventListener(ev,function(){ warm(); },{capture:true,passive:true}); });
-setInterval(function(){ try{ if(speechSynthesis.speaking&&!speechSynthesis.paused){ speechSynthesis.pause(); speechSynthesis.resume(); } else if(speechSynthesis.paused){ speechSynthesis.resume(); } }catch(e){} },9000);
 })();
-function speak(t){ try{ if(!('speechSynthesis' in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='te-IN'; const vs=(speechSynthesis.getVoices&&speechSynthesis.getVoices().length)?speechSynthesis.getVoices():VOICES; const v=vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith('te'))||vs.find(v=>/telugu/i.test(v.name)); if(v)u.voice=v; u.rate=0.92; u.pitch=1.0; window.__foU=u; try{speechSynthesis.speak(u);}catch(e1){} setTimeout(function(){try{if(!speechSynthesis.speaking&&!speechSynthesis.pending){speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e2){}}}catch(e1){}},170); }catch(e){} }
+var __tok=0,__q=[],__qi=0,__on=false,__last=0,__tries=0;
+function __chunks(t){
+  t=String(t||'').replace(/\s+/g,' ').trim(); if(!t)return[];
+  var s=t.match(/[^।॥.!?]+[।॥.!?]*/g)||[t]; var out=[],cur='';
+  for(var i=0;i<s.length;i++){
+    var x=s[i].trim(); if(!x)continue;
+    if(x.length>170){
+      var w=x.split(' '),line='';
+      for(var j=0;j<w.length;j++){
+        var cand=line?line+' '+w[j]:w[j];
+        if(cand.length>165){ if(line)out.push(line.trim()); line=w[j]; } else line=cand;
+      }
+      if(line.trim())out.push(line.trim()); continue;
+    }
+    var c2=cur?cur+' '+x:x;
+    if(c2.length>165){ if(cur)out.push(cur); cur=x; } else cur=c2;
+  }
+  if(cur)out.push(cur.trim());
+  return out;
+}
+function __voiceFor(u){
+  u.lang='te-IN';
+  try{ var vs=(speechSynthesis.getVoices&&speechSynthesis.getVoices().length)?speechSynthesis.getVoices():VOICES;
+    var v=vs.find(function(v){return v.lang&&v.lang.toLowerCase().indexOf('te')===0;})||vs.find(function(v){return /telugu/i.test(v.name);});
+    if(v)u.voice=v; }catch(e){}
+  u.rate=0.92; u.pitch=1.0;
+}
+function __next(tok){
+  if(tok!==__tok)return;
+  if(__qi>=__q.length){ __on=false; return; }
+  try{
+    var u=new SpeechSynthesisUtterance(__q[__qi++]); __voiceFor(u); var fin=false;
+    u.onend=function(){ if(fin||tok!==__tok)return; fin=true; __next(tok); };
+    u.onerror=function(){ if(fin||tok!==__tok)return; fin=true; __next(tok); };
+    __last=Date.now();
+    try{ speechSynthesis.speak(u); }catch(e){ __next(tok); }
+  }catch(e){ __next(tok); }
+}
+function speak(t){
+  try{
+    if(!('speechSynthesis' in window))return;
+    __tok++; try{ speechSynthesis.cancel(); }catch(e){}
+    __q=__chunks(t); __qi=0; __tries=0;
+    if(__q.length){ __on=true; __next(__tok); } else __on=false;
+  }catch(e){}
+}
+setInterval(function(){
+  try{
+    if(speechSynthesis.paused){ speechSynthesis.resume(); return; }
+    if(__on&&!speechSynthesis.speaking&&!speechSynthesis.pending){
+      if(Date.now()-__last>7000){ __tries++;
+        if(__tries>2){ __on=false; __tries=0; }
+        else { __qi=Math.max(0,__qi-1); __next(__tok); }
+      }
+    } else if(speechSynthesis.speaking){ __tries=0; }
+  }catch(e){}
+},4000);
 
 /* ---------- NAV ---------- */
 let trail=['home'],canHist=false;try{history.replaceState({s:'home'},'');canHist=true}catch(e){}
