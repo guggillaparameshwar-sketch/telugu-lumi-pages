@@ -295,10 +295,25 @@ function speakT(t,btn){
     __curBtn=btn; __uPause=false; speak(t);
   }catch(e){ __curBtn=btn; __uPause=false; try{speak(t)}catch(e2){} }
 }
+function sp13(i,btn){
+ try{
+  if('speechSynthesis' in window){ try{speechSynthesis.cancel()}catch(e){} __on=false; }
+  if(window.__curBtn&&window.__curBtn!==btn){ window.__curBtn=null; }
+  var url='https://raw.githubusercontent.com/guggillaparameshwar-sketch/telugu-lumi-pages/main/audio/bhagy_s13_0'+(i+1)+'.mp3';
+  if(window.__a13&&window.__a13.i===i){
+   if(window.__a13.paused){ try{window.__a13.play()}catch(e){} }
+   else { try{window.__a13.pause()}catch(e){} }
+   return;
+  }
+  if(window.__a13){ try{window.__a13.pause()}catch(e){} window.__a13=null; }
+  var a=new Audio(url); window.__a13=a; a.i=i;
+  try{a.play()}catch(e){}
+ }catch(e){}
+}
 function speak(t){
   try{
     if(!('speechSynthesis' in window))return;
-    __tok++; try{ speechSynthesis.cancel(); }catch(e){}
+    __tok++; try{ speechSynthesis.cancel(); }catch(e){}try{if(window.__a13){window.__a13.pause();window.__a13=null;}}catch(e){}
     __q=__chunks(t); __qi=0; __tries=0;
     if(__q.length){ __on=true; __next(__tok); } else __on=false;
   }catch(e){}
@@ -523,11 +538,11 @@ DATA.secs.forEach(sec=>{
   let qi=0;
   window['start_'+sec.id]=function(){ qi=0; const nv=sc.querySelector('#'+sec.id+'-nav'); if(nv)nv.style.display=''; renderQ(); };
   function renderQ(){
-   const st=sc.querySelector('#'+sec.id+'-stage'); const it=sec.items[qi];
+   const st=sc.querySelector('#'+sec.id+'-stage'); const it=sec.items[qi];try{if(window.__a13){window.__a13.pause();window.__a13=null;}}catch(e){}
    const say=esc(it.a||it.q);
    st.innerHTML=`
    <div class="acc qa">
-    <div class="qt"><button class="spk sm" aria-label="చదివి వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button></div>
+    <div class="qt"><button class="spk sm" aria-label="చదివి వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();sp13(${qi},this)">🔊</button></div>
     <div class="aa">${esc(it.a)}</div>
    </div>`;
    const nav=sc.querySelector('#'+sec.id+'-nav'); if(nav)nav.innerHTML=`<button class="mb mb-arr" id="${sec.id}-pv" title="ముందు ప్రశ్న" aria-label="ముందు ప్రశ్న" onclick="navArr_${sec.id}(-1)">◀</button><span class="mnav-c">${qi+1} / ${sec.items.length}</span><button class="mb mb-arr" id="${sec.id}-nx" title="తర్వాతి ప్రశ్న" aria-label="తర్వాతి ప్రశ్న" onclick="navArr_${sec.id}(1)">▶</button>`;
