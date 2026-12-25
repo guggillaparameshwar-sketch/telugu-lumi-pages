@@ -246,7 +246,7 @@ loadVoices(); try{speechSynthesis.onvoiceschanged=loadVoices;}catch(e){}
 function warm(){ try{ if(!window.__foW){ var u=new SpeechSynthesisUtterance(' '); u.volume=0; window.__foW=u; speechSynthesis.speak(u); } }catch(e){} }
 ['pointerdown','touchstart','click','keydown'].forEach(function(ev){ document.addEventListener(ev,function(){ warm(); },{capture:true,passive:true}); });
 })();
-var __tok=0,__q=[],__qi=0,__on=false,__last=0,__tries=0;
+var __tok=0,__q=[],__qi=0,__on=false,__last=0,__tries=0,__uPause=false,__curBtn=null;
 function __chunks(t){
   t=String(t||'').replace(/\s+/g,' ').trim(); if(!t)return[];
   var s=t.match(/[^।॥.!?]+[।॥.!?]*/g)||[t]; var out=[],cur='';
@@ -284,6 +284,17 @@ function __next(tok){
     try{ speechSynthesis.speak(u); }catch(e){ __next(tok); }
   }catch(e){ __next(tok); }
 }
+function speakT(t,btn){
+  try{
+    if(!('speechSynthesis' in window)){ speak(t); return; }
+    if(__curBtn===btn && (speechSynthesis.speaking||speechSynthesis.pending)){
+      if(speechSynthesis.paused){ speechSynthesis.resume(); __uPause=false; }
+      else { speechSynthesis.pause(); __uPause=true; }
+      return;
+    }
+    __curBtn=btn; __uPause=false; speak(t);
+  }catch(e){ __curBtn=btn; __uPause=false; try{speak(t)}catch(e2){} }
+}
 function speak(t){
   try{
     if(!('speechSynthesis' in window))return;
@@ -294,7 +305,7 @@ function speak(t){
 }
 setInterval(function(){
   try{
-    if(speechSynthesis.paused){ speechSynthesis.resume(); return; }
+    if(speechSynthesis.paused){ if(!__uPause){ speechSynthesis.resume(); } return; }
     if(__on&&!speechSynthesis.speaking&&!speechSynthesis.pending){
       if(Date.now()-__last>7000){ __tries++;
         if(__tries>2){ __on=false; __tries=0; }
@@ -315,7 +326,7 @@ if(mobile&&shrunk){const top2=g.getBoundingClientRect().top;let avail2=vh0-top2-
 window.addEventListener('resize',fitSecs);window.addEventListener('orientationchange',()=>setTimeout(()=>fitSecs(true),250));
 try{new ResizeObserver(()=>fitSecs()).observe(document.documentElement);}catch(e){}
 try{document.fonts&&document.fonts.ready&&document.fonts.ready.then(()=>fitSecs(true));}catch(e){}
-function switchScreen(id){ try{speechSynthesis.cancel()}catch(e){} document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); const el=document.getElementById(id); if(el){el.classList.add('on'); try{el.dispatchEvent(new Event('show'))}catch(e){}} setTimeout(fitSecs,60);setTimeout(fitSecs,600); if(id!=='results')sPop(); if(id==='results'){renderResults();sFanfare();confetti();} }
+function switchScreen(id){ try{speechSynthesis.cancel()}catch(e){} __uPause=false;__curBtn=null; document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); const el=document.getElementById(id); if(el){el.classList.add('on'); try{el.dispatchEvent(new Event('show'))}catch(e){}} setTimeout(fitSecs,60);setTimeout(fitSecs,600); if(id!=='results')sPop(); if(id==='results'){renderResults();sFanfare();confetti();} }
 function show(id){ const from=curScreen(); if(from!==id){trail.push(id); if(canHist)try{history.pushState({s:id},'')}catch(e){}} switchScreen(id); }
 function goBack(){ if(trail.length>1){trail.pop(); const t=trail[trail.length-1]; if(canHist)try{history.back()}catch(e){} switchScreen(t);} else switchScreen(curScreen()==='results'?'secs':'home'); }
 window.addEventListener('popstate',function(e){ const t=(e.state&&e.state.s)||'home'; const i=trail.lastIndexOf(t); trail=i>0?trail.slice(0,i+1):[t]; switchScreen(t); });
@@ -337,7 +348,7 @@ const colors=['#0E9F86','#B45309','#7C3AED','#DC2626','#0891B2','#C026D3','#2563
 const secs=document.createElement('div');secs.className='screen';secs.id='secs';
 let cards=DATA.secs.map((s,i)=>`<div class="card" style="--c:${colors[i%8]}" onclick="show('${s.id}')"><span class="ic">${s.icon}</span><b>${s.name}</b><span class="n">${(s.kind==='dual')?(s.items.length+' ప్రశ్నలు + '+s.pairs.length+' జతలు'):(s.kind==='prose')?(s.items.length+' భాగాలు'):(s.items?s.items.length+' ప్రశ్నలు':s.pairs.length+' జతలు')}${scored[s.id]!==undefined?'':' • స్కోరింగ్'}</span>${scored[s.id]!==undefined?`<span class="donechip">✔ స్కోరు ${scored[s.id][0]}/${scored[s.id][1]}</span>`:''}</div>`).join('');
 secs.innerHTML=`<div class="topbar"><button class="btn backbtn" onclick="goBack()">← వెనక్కి</button><div class="htitle">5. నగరగీతం - ఇంటరాక్టివ్</div><button class="btn homebtn" id="finishbtn" onclick="show('results')" style="display:none">🏆 ఫలితాలు</button></div>
-<div class="intro"><div><div class="ihead"><b>పాఠం ఉద్దేశం</b><button class="spk" aria-label="చదివి వినండి" data-say="${DATA.intro}" onclick="sPop();speak(this.dataset.say)">🔊</button></div><p>${DATA.intro}</p></div></div>
+<div class="intro"><div><div class="ihead"><b>పాఠం ఉద్దేశం</b><button class="spk" aria-label="చదివి వినండి" data-say="${DATA.intro}" onclick="sPop();speakT(this.dataset.say,this)">🔊</button></div><p>${DATA.intro}</p></div></div>
 <div class="grid">${cards}</div>`;
 frame.appendChild(secs);
 
@@ -356,7 +367,7 @@ DATA.secs.forEach(sec=>{
    sc.querySelector('.pbar i').style.width=(qi/(sec.items.length+sec.pairs.length)*100)+'%';
    let opts=sec.items[qi].o.map((o,j)=>`<button class="opt" data-j="${j}" onclick="pick_${sec.id}(${j})">${esc(o)}</button>`).join('');
    const qsay=esc((it.q||it.w)+(it.o&&it.o.length?' . ఎంపికలు: '+it.o.join('. '):''));
-   st.innerHTML=`<div class="qhead"><div class="qnum">${qi+1}</div><div class="qtext">${esc(it.q||it.w)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${qsay}" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button></div><div class="opts">${opts}</div><div class="praise" id="${sec.id}-pr"></div><div class="note" id="${sec.id}-note">${it.m?'<b>సమాధానం:</b> '+esc(it.m):''}</div><button class="btn nextbtn" id="${sec.id}-nx" onclick="next_${sec.id}()">తర్వాతి ప్రశ్న →</button>`;
+   st.innerHTML=`<div class="qhead"><div class="qnum">${qi+1}</div><div class="qtext">${esc(it.q||it.w)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${qsay}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button></div><div class="opts">${opts}</div><div class="praise" id="${sec.id}-pr"></div><div class="note" id="${sec.id}-note">${it.m?'<b>సమాధానం:</b> '+esc(it.m):''}</div><button class="btn nextbtn" id="${sec.id}-nx" onclick="next_${sec.id}()">తర్వాతి ప్రశ్న →</button>`;
   }
   window['pick_'+sec.id]=function(j){
    const it=sec.items[qi]; const btns=sc.querySelectorAll('.opt');
@@ -385,8 +396,8 @@ DATA.secs.forEach(sec=>{
    const left=sec.pairs.map(p=>p[0]), right=sec.pairs.map(p=>p[1]);
    const R=right.slice().sort(()=>Math.random()-0.5);
    const els=[];
-   left.forEach((L,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=L;b.dataset.k=i;b.dataset.side='L';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speak(L);};b.appendChild(sp);g.appendChild(b);els.push(b);});
-   R.forEach((r,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=r;b.dataset.v=r;b.dataset.side='R';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speak(r);};b.appendChild(sp);g.appendChild(b);els.push(b);});
+   left.forEach((L,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=L;b.dataset.k=i;b.dataset.side='L';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speakT(L,this);};b.appendChild(sp);g.appendChild(b);els.push(b);});
+   R.forEach((r,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=r;b.dataset.v=r;b.dataset.side='R';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speakT(r,this);};b.appendChild(sp);g.appendChild(b);els.push(b);});
    let selL=null,selR=null,matched=0;
    els.forEach(b=>b.onclick=()=>{
     if(b.classList.contains('done'))return;
@@ -412,7 +423,7 @@ DATA.secs.forEach(sec=>{
    sc.querySelector('.pbar i').style.width=(qi/sec.items.length*100)+'%';
    let opts=sec.items[qi].o.map((o,j)=>`<button class="opt" data-j="${j}" onclick="pick_${sec.id}(${j})">${esc(o)}</button>`).join('');
    const qsay=esc((it.q||it.w)+(it.o&&it.o.length?' . ఎంపికలు: '+it.o.join('. '):''));
-   st.innerHTML=`<div class="qhead"><div class="qnum">${qi+1}</div><div class="qtext">${esc(it.q||it.w)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${qsay}" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button></div><div class="opts">${opts}</div><div class="praise" id="${sec.id}-pr"></div><div class="note" id="${sec.id}-note">${it.m?'<b>సమాధానం:</b> '+esc(it.m):''}</div>`;
+   st.innerHTML=`<div class="qhead"><div class="qnum">${qi+1}</div><div class="qtext">${esc(it.q||it.w)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${qsay}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button></div><div class="opts">${opts}</div><div class="praise" id="${sec.id}-pr"></div><div class="note" id="${sec.id}-note">${it.m?'<b>సమాధానం:</b> '+esc(it.m):''}</div>`;
    renderNav_();
   }
   function renderNav_(){
@@ -461,8 +472,8 @@ DATA.secs.forEach(sec=>{
    const left=sec.pairs.map(p=>p[0]), right=sec.pairs.map(p=>p[1]);
    const R=right.slice().sort(()=>Math.random()-0.5);
    const els=[];
-   left.forEach((L,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=L;b.dataset.k=i;b.dataset.side='L';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speak(L);};b.appendChild(sp);g.appendChild(b);els.push(b);});
-   R.forEach((r,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=r;b.dataset.v=r;b.dataset.side='R';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speak(r);};b.appendChild(sp);g.appendChild(b);els.push(b);});
+   left.forEach((L,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=L;b.dataset.k=i;b.dataset.side='L';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speakT(L,this);};b.appendChild(sp);g.appendChild(b);els.push(b);});
+   R.forEach((r,i)=>{const b=document.createElement('div');b.className='tile';b.textContent=r;b.dataset.v=r;b.dataset.side='R';var sp=document.createElement('button');sp.className='spk sm tspk';sp.textContent='🔊';sp.title='చదివి వినండి';sp.setAttribute('aria-label','చదివి వినండి');sp.onclick=function(ev){ev.stopPropagation();sPop();speakT(r,this);};b.appendChild(sp);g.appendChild(b);els.push(b);});
    let selL=null,selR=null,matched=0;
    els.forEach(b=>b.onclick=()=>{
     if(b.classList.contains('done'))return;
@@ -489,7 +500,7 @@ DATA.secs.forEach(sec=>{
    const ans=it.a?`<div class="aa">${esc(it.a)}</div>`:`<div class="aa pend">✍️ సమాధానం త్వరలో చేరుతుంది</div>`;
    st.innerHTML=`
    <div class="acc qa">
-    <div class="qt"><div class="qq">ప్ర. ${qi+1}. ${esc(it.q)}</div>${sec.id==='s4'?'':'<button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="'+esc(it.q)+'" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button>'}<button class="spk" aria-label="జవాబు వినండి" title="జవాబు వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button></div>
+    <div class="qt"><div class="qq">ప్ర. ${qi+1}. ${esc(it.q)}</div>${sec.id==='s4'?'':'<button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="'+esc(it.q)+'" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button>'}<button class="spk" aria-label="జవాబు వినండి" title="జవాబు వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button></div>
     ${ans}
    </div>`;
    const nav=sc.querySelector('#'+sec.id+'-nav'); if(nav)nav.innerHTML=`<button class="mb mb-arr" id="${sec.id}-pv" title="ముందు ప్రశ్న" aria-label="ముందు ప్రశ్న" onclick="navArr_${sec.id}(-1)">◀</button><span class="mnav-c">${qi+1} / ${sec.items.length}</span><button class="mb mb-arr" id="${sec.id}-nx" title="తర్వాతి ప్రశ్న" aria-label="తర్వాతి ప్రశ్న" onclick="navArr_${sec.id}(1)">▶</button>`;
@@ -516,7 +527,7 @@ DATA.secs.forEach(sec=>{
    const say=esc(it.a||it.q);
    st.innerHTML=`
    <div class="acc qa">
-    <div class="qt"><button class="spk sm" aria-label="చదివి వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button></div>
+    <div class="qt"><button class="spk sm" aria-label="చదివి వినండి" data-say="${say}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button></div>
     <div class="aa">${esc(it.a)}</div>
    </div>`;
    const nav=sc.querySelector('#'+sec.id+'-nav'); if(nav)nav.innerHTML=`<button class="mb mb-arr" id="${sec.id}-pv" title="ముందు ప్రశ్న" aria-label="ముందు ప్రశ్న" onclick="navArr_${sec.id}(-1)">◀</button><span class="mnav-c">${qi+1} / ${sec.items.length}</span><button class="mb mb-arr" id="${sec.id}-nx" title="తర్వాతి ప్రశ్న" aria-label="తర్వాతి ప్రశ్న" onclick="navArr_${sec.id}(1)">▶</button>`;
@@ -542,7 +553,7 @@ DATA.secs.forEach(sec=>{
    const st=sc.querySelector('#'+sec.id+'-stage'); const it=sec.items[qi];
    st.innerHTML=`
    <div class="acc" onclick="this.classList.toggle('open');sPop()">
-    <div class="qt"><div class="qq">${esc(it.q)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${esc(it.q)}" onclick="event.stopPropagation();sPop();speak(this.dataset.say)">🔊</button><button class="spk" aria-label="జవాబు వినండి" title="జవాబు వినండి" onclick="event.stopPropagation();speak(this.closest('.acc').querySelector('.aa').textContent)">🔊</button><span class="chev">▾</span></div>
+    <div class="qt"><div class="qq">${esc(it.q)}</div><button class="spk sm" aria-label="ప్రశ్న వినండి" title="ప్రశ్న వినండి" data-say="${esc(it.q)}" onclick="event.stopPropagation();sPop();speakT(this.dataset.say,this)">🔊</button><button class="spk" aria-label="జవాబు వినండి" title="జవాబు వినండి" onclick="event.stopPropagation();speakT(this.closest('.acc').querySelector('.aa').textContent,this)">🔊</button><span class="chev">▾</span></div>
     <div class="aa">${esc(it.a)}</div>
    </div>`;
    const nav=sc.querySelector('#'+sec.id+'-nav'); if(nav)nav.innerHTML=`<button class="mb mb-arr" id="${sec.id}-pv" title="ముందు ప్రశ్న" aria-label="ముందు ప్రశ్న" onclick="navArr_${sec.id}(-1)">◀</button><span class="mnav-c">${qi+1} / ${sec.items.length}</span><button class="mb mb-arr" id="${sec.id}-nx" title="తర్వాతి ప్రశ్న" aria-label="తర్వాతి ప్రశ్న" onclick="navArr_${sec.id}(1)">▶</button>`;
