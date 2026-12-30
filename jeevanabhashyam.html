@@ -257,7 +257,7 @@ function quizReset(sid){quizState[sid].i=0;quizState[sid].score=0;quizShow(sid)}
 const PAL=['#0E9F86','#B45309','#7C3AED','#DC2626','#0891B2','#C026D3','#2563EB','#CA8A04'];
 /* home grid */
 const g=document.getElementById('sgrid');
-DATA.secs.forEach((s,i)=>{const d=document.createElement('div');d.className='scard';d.innerHTML='<div class="ic">'+s.icon+'</div><div class="nm" style="color:'+PAL[i%8]+'">'+esc(s.title)+'</div>'<div class="ds">'+esc(s.intro).slice(0,46)+'…</div>';d.onclick=function(){openSec(s.id)};g.appendChild(d)});
+DATA.secs.forEach((s,i)=>{const d=document.createElement('div');d.className='scard';d.innerHTML='<div class="ic">'+s.icon+'</div><div class="nm" style="color:'+PAL[i%8]+'">'+esc(s.title)+'</div><div class="ds">'+esc(s.intro).slice(0,46)+'…</div>';d.onclick=function(){openSec(s.id)};g.appendChild(d)});
 /* fit 16:9 */
 function fit(){const w=window.innerWidth,h=window.innerHeight;const wr=document.getElementById('wrap'),f=document.getElementById('frame');if(w<h||w<900){f.style.transform='none';wr.style.height='';return}wr.style.height=h+'px';const s=Math.min(w/1280,h/720);f.style.transform='scale('+s+')'}
 window.addEventListener('resize',fit);fit();
