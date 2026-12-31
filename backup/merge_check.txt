@@ -1,0 +1,11 @@
+kotha_data keys: ['title', 'sub', 'intro', 'secs']
+secs keys: [['k', 'icon', 't', 'items'], ['k', 'icon', 't', 'items']]
+s3 name/kind/icon/lumi/q: {'k': 'qa', 'icon': '📚', 't': 'కవి పరిచయం & పాఠం సమాచారం'}
+s3 item keys: [['q', 'a'], ['q', 'a'], ['q', 'a'], ['q', 'a']]
+s13 sec meta: {'k': 'prose', 'icon': '🎧', 't': 'పాఠం సారాంశం - ఆడియో'}
+s13 item keys: [['a'], ['a'], ['a'], ['a'], ['a'], ['a'], ['a'], ['a'], ['a'], ['a'], ['a']]
+p1 top type: <class 'dict'>
+=== s4 items full ===
+Traceback (most recent call last):
+  File "<stdin>", line 17, in <module>
+AttributeError: 'str' object has no attribute 'get'
