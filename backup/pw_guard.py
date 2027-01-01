@@ -1,0 +1,30 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+    errs=[]
+    async with async_playwright() as p:
+        b=await p.chromium.launch(args=['--no-sandbox'])
+        pg=await b.new_page(viewport={'width':1024,'height':576})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto('file:///workspace/danasheelamu-lumi-v1.html')
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("window.show('s9')")
+        await pg.wait_for_timeout(400)
+        box=await pg.locator('#s9-nav').bounding_box()
+        op=await pg.locator('#s9-nx').evaluate("el=>getComputedStyle(el).opacity")
+        print('small viewport nav box:',box,'| nx opacity:',op)
+        await pg.evaluate("next_s9()")
+        await pg.wait_for_timeout(300)
+        hint=await pg.evaluate("()=>{const h=document.querySelector('#s9-stage .navhint');return h?h.textContent:null;}")
+        q1=await pg.evaluate("()=>document.querySelector('#s9-stage .qtext').textContent.slice(0,25)")
+        corr=await pg.evaluate("()=>DATA.secs.find(s=>s.id==='s9').items[0].m")
+        await pg.evaluate("a=>{[...document.querySelectorAll('#s9-stage .opt')].find(o=>o.textContent.trim()===a).click();}", corr)
+        await pg.wait_for_timeout(1800)
+        q2=await pg.evaluate("()=>document.querySelector('#s9-stage .qtext').textContent.slice(0,25)")
+        await pg.evaluate("prev_s9()")
+        await pg.wait_for_timeout(200)
+        back=await pg.evaluate("()=>document.getElementById('s9-nav').textContent")
+        print('hint:',hint,'| stayed Q1:',q1,'| after answer -> Q2:',q2,'| after prev:',back,'| errors:',errs)
+        await pg.screenshot(path='shot_s9_final.png')
+        await b.close()
+asyncio.run(main())
