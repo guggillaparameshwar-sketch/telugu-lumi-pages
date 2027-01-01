@@ -1,5 +1,5 @@
 {
- "v": 3,
+ "v": 4,
  "news": [
   [
    "V6 News",
@@ -170,6 +170,18 @@
   [
    "PMC తెలుగు",
    "https://mumbai-edge.smartplaytv.in/PMC/index.m3u8"
+  ],
+  [
+   "స్టార్ మా",
+   "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starmaa1.smil/chunklist_b2628000.m3u8"
+  ],
+  [
+   "స్టార్ మా మూవీస్",
+   "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/chunklist_b2628000.m3u8"
+  ],
+  [
+   "జీ తెలుగు HD",
+   "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/ZeeTeluguHD.m3u8"
   ]
  ],
  "vid": [
