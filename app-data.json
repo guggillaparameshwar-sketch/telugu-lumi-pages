@@ -1,5 +1,5 @@
 {
- "v": 2,
+ "v": 3,
  "news": [
   [
    "V6 News",
@@ -92,10 +92,6 @@
    "https://streams2.sofast.tv/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/13b5735d-52c3-4be0-853d-e0ec0127e708/manifest.m3u8"
   ],
   [
-   "అదిత్యా మ్యూజిక్",
-   "https://www.youtube.com/@adityamusic/live"
-  ],
-  [
    "ఈటీవీ మ్యూజిక్",
    "https://cc-szivnms4rlah6.akamaized.net/WWBI/Amagi/ETV_Music_IN/playlist.m3u8"
   ],
@@ -114,14 +110,6 @@
   [
    "తెలుగు వన్",
    "https://vglivessai.akamaized.net/sg/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/4eda1f4a-c0ee-4273-adfe-17afc51977fc/playlist.m3u8"
-  ],
-  [
-   "టి-సిరీస్",
-   "https://www.youtube.com/@tseries/live"
-  ],
-  [
-   "కిడ్స్ TV",
-   "https://www.youtube.com/@kidstvtelugurhymesforkids/live"
   ],
   [
    "రాజ్ మ్యూజిక్స్ తెలుగు",
@@ -150,6 +138,38 @@
   [
    "Zoom TV",
    "https://dai.google.com/linear/hls/event/JCAm25qkRXiKcK1AJMlvKQ/master.m3u8"
+  ],
+  [
+   "ETV ఆంధ్రప్రదేశ్",
+   "https://dydgqt7gwzwgp.cloudfront.net/v1/fbb2721f72d04c66a545fee9ca8c728c/airtFED4D.m3u8"
+  ],
+  [
+   "ETV తెలుగు HD",
+   "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8"
+  ],
+  [
+   "ETV తెలంగాణ",
+   "https://d2iclbsmm559pr.cloudfront.net/7dda7e8e5e4a49ff9ac6e6e78a5e6ae0/etv0NXKE.m3u8"
+  ],
+  [
+   "ETV ప్లస్ HD",
+   "https://d1qqzrxc7kpb0u.cloudfront.net/v1/50e3ae620bd6496cb3ac4294c877c36a/airtTA6RA.m3u8"
+  ],
+  [
+   "ETV లైఫ్",
+   "https://d2dgecfolnmfcv.cloudfront.net/v1/master/9d43eacaed199f8d5883927e7aef514a8a08e108/ETV_LIFE_H264-5_cloud_in/index.m3u8"
+  ],
+  [
+   "ETV సినిమా HD",
+   "https://d1z9okhs5q5o80.cloudfront.net/e8903f8e970841deb594cc7c7f11bc8a/etv6N316.m3u8"
+  ],
+  [
+   "6TV తెలుగు",
+   "https://mumbai-edge.smartplaytv.in/6TVTelugu/index.m3u8"
+  ],
+  [
+   "PMC తెలుగు",
+   "https://mumbai-edge.smartplaytv.in/PMC/index.m3u8"
   ]
  ],
  "vid": [
