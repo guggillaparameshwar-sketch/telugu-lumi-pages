@@ -1,9 +1,0 @@
-గోలకొండ పట్టణము build notes (Dec 30, 2026 21:12 IST)
-- User numbering: 9వ పాఠం (లక్ష్యసిద్ధి సిలబస్ నుండి తొలగింపు తర్వాత). Textbook lesson 10.
-- HERO IMAGE: user-provided photo-1f23a5.png (file_ref d7d5b4d9-1374-4f6d-811c-96533084a9e8, saved as /workspace/golakonda/hero.png). Title banner "9. గోలకొండ పట్టణము – ఆదిరాజు వీరభద్రరావు" with fort + market art. User instruction: "హీరో చిత్రంగా దీన్ని పెట్టు" — use THIS as the LUMI hero.
-- Source: /workspace/10_TEL.pdf pages p-107..p-120 rendered in /workspace/golakonda/ = printed pages 95-108.
-- Page map: p-107=95 (title+ప్రస్తావ్య+పాఠం వ్యుల్పన+పాఠం పరిచయం), p-108=96 (పాఠ్యభాగ వివరణ/రచయిత పరిచయం 16-11-1890 → 28-09-1973 + విద్యార్థికి సూచనలు), p-109..p-119=97-107 (మూలం I, II, III + ఇతి వేదంలో + భాషాంశాలు + వ్యాకరణాంశాలు + వ్యక్తిత్వ వికాసం + ప్రతిబింబ పాఠం), p-120=108 (ప్రోత్సాహక పఠనం: జానపద కళారూపం 'బుర్ర కథ').
-- Author (to verify on transcription): ఆదిరాజు వీరభద్రరావు (Brainly + tsboardsolutions corroboration).
-- Secondary source: tsboardsolutions.in/ts-10th-class-telugu-guide-10th-lesson/ (guide Q&A, bits, important questions). వర్క్ షీట్ ప్రశ్నలు సేకరించాలి.
-- Plan: మూలం transcription -> వర్డ్ doc -> LUMI పేజీ (16:9, light colors, Anek Telugu/Hind Guntur, speakers everywhere, years as Telugu words) -> TTS audio (Mohan voice) -> GitHub upload -> add to ప్రమేయ list as 9వ -> Drive backup వెబ్సైట్ క్రియేషన్ folder.
-- పాఠం numbering on deliverable: "9. గోలకొండ పట్టణము" (user's serial).

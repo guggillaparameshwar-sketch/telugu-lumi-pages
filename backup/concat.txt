@@ -1,3 +1,0 @@
-file '/workspace/bmp1_01.wav'
-file '/workspace/bmp1_02.wav'
-file '/workspace/bmp1_03.wav'
