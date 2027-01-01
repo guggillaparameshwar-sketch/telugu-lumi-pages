@@ -1,3 +1,25 @@
-# నాకు ఇష్టమైన పాటలు
+# పాటల ఫైల్ — PARAM TV యాప్
 # ఒక్కో వరస: పాట పేరు | యూట్యూబ్ లింకు
-# Fo ఇక్కడ లింకులు చేర్చుతుంది; యాప్ రేడియో ట్యాబ్ తెరిచినప్పుడల్లా వాటిని తెచ్చుకుంటుంది.
+# కొత్త ఫోల్డర్ "## పేరు" అనే వరసతో మొదలవుతుంది
+# పరమ్ సార్ పంపిన లింకులు "నాకు ఇష్టమైన పాటలు" ఫోల్డర్ కింద చేర్చబడతాయి
+
+## భక్తి వీడియో పాటలు
+శ్రీ వేంకటేశ్వర సుప్రభాతం | https://www.youtube.com/watch?v=gyYWjjrdgN4
+వెంకటేశ్వర సుప్రభాతం (పాటలతో) | https://www.youtube.com/watch?v=SUutqKf0qOI
+అన్నమయ్య కీర్తనలు జూక్‌బాక్స్ | https://www.youtube.com/watch?v=chB04hVd2Dg
+అన్నమయ్య పాటలు | https://www.youtube.com/watch?v=sf6sp1XFxXo
+అన్నమయ్య కీర్తనలు తెలుగు | https://www.youtube.com/watch?v=SEgaJJxw95I
+అన్నమాచార్య కీర్తనలు | https://www.youtube.com/watch?v=AZKgJ3jGMWM
+అలర చంచలమైన | https://www.youtube.com/watch?v=DLzFoWvVpyI
+వెంకటేశ్వర భక్తి గీతాలు | https://www.youtube.com/watch?v=dytE94fwei4
+
+## నాకు ఇష్టమైన పాటలు
+
+## జానపదాలు
+తెలుగు జానపదాల వీడియో జ్యూక్‌బాక్స్ | https://www.youtube.com/watch?v=qkQB0iNFejo
+తెలుగు సినిమా జానపదాలు (పాత హిట్స్) | https://www.youtube.com/watch?v=Zi-Zj5weHk8
+తెలంగాణ ఫోక్ హిట్స్ జ్యూక్‌బాక్స్ | https://www.youtube.com/watch?v=dkLweQ_b8sg
+అచ్చ తెలుగు సినిమా జానపదాలు | https://www.youtube.com/watch?v=oCrHitCJLXc
+తెలుగు ఫోక్ హిట్స్ జ్యూక్‌బాక్స్ | https://www.youtube.com/watch?v=hDLsm1kG6M4
+సూపర్ హిట్ ఫోక్ సాంగ్స్ వోల్.1 | https://www.youtube.com/watch?v=lsFP9v_3oe0
+లేటెస్ట్ ఫోక్ సాంగ్స్ 2026 | https://www.youtube.com/watch?v=MUw3ebbBmBA
