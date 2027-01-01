@@ -1,5 +1,5 @@
 {
- "v": 1,
+ "v": 2,
  "news": [
   [
    "V6 News",
@@ -92,6 +92,10 @@
    "https://streams2.sofast.tv/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/13b5735d-52c3-4be0-853d-e0ec0127e708/manifest.m3u8"
   ],
   [
+   "అదిత్యా మ్యూజిక్",
+   "https://www.youtube.com/@adityamusic/live"
+  ],
+  [
    "ఈటీవీ మ్యూజిక్",
    "https://cc-szivnms4rlah6.akamaized.net/WWBI/Amagi/ETV_Music_IN/playlist.m3u8"
   ],
@@ -112,8 +116,20 @@
    "https://vglivessai.akamaized.net/sg/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/4eda1f4a-c0ee-4273-adfe-17afc51977fc/playlist.m3u8"
   ],
   [
+   "టి-సిరీస్",
+   "https://www.youtube.com/@tseries/live"
+  ],
+  [
+   "కిడ్స్ TV",
+   "https://www.youtube.com/@kidstvtelugurhymesforkids/live"
+  ],
+  [
    "రాజ్ మ్యూజిక్స్ తెలుగు",
    "https://cdn.pishow.tv/ott/live/1213/master.m3u8"
+  ],
+  [
+   "అంజలి TV",
+   "https://mumbai-edge.smartplaytv.in/AnjaliTV/index.m3u8"
   ],
   [
    "స్టూడియో యువ",
@@ -130,6 +146,10 @@
   [
    "డీడీ స్పోర్ట్స్",
    "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/b17adfe543354fdd8d189b110617cddd/index.m3u8"
+  ],
+  [
+   "Zoom TV",
+   "https://dai.google.com/linear/hls/event/JCAm25qkRXiKcK1AJMlvKQ/master.m3u8"
   ]
  ],
  "vid": [
