@@ -199,6 +199,10 @@ public class MainActivity extends Activity {
     private String lastRadioUrl = null;
     private Button btnRew, btnPP, btnFf;
     private Runnable ctrlHideRun;
+    private Button scrBtnRef, gearBtnRef, closeBtnRef;
+    private int ctrlIdx = 1;
+    private long floatCloseUntil = 0L;
+    private boolean floatCloseWasRunning = false;
     private FrameLayout videoWrap;
     private ScrollView tvList;
     private Button tvBtn, radioBtn, entBtn, newsBtn, vidBtn, hindBtn, lockBtn, radioStopBtn, floatCloseBtn;
@@ -357,8 +361,24 @@ public class MainActivity extends Activity {
     private void showRadioPopup(String label, String url, Runnable resume) {
         final android.app.Dialog dlg = new android.app.Dialog(this);
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        RadioPopupView pv = new RadioPopupView(this, label, url, dlg, resume);
+        final RadioPopupView pv = new RadioPopupView(this, label, url, dlg, resume);
         dlg.setContentView(pv, new android.view.ViewGroup.LayoutParams(dip(340), dip(300)));
+        pv.showOptsTemp();
+        dlg.setOnKeyListener(new android.content.DialogInterface.OnKeyListener() {
+            public boolean onKey(android.content.DialogInterface di, int keyCode, android.view.KeyEvent ev) {
+                if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN
+                        && keyCode != android.view.KeyEvent.KEYCODE_BACK) {
+                    boolean eat = keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                            || keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                            || keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                            || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+                            || keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN;
+                    pv.remoteKey(keyCode);
+                    return eat;
+                }
+                return false;
+            }
+        });
         dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
             public void onDismiss(android.content.DialogInterface di) {
                 if (mode == 1 && lastRadioLabel != null) {
@@ -377,9 +397,11 @@ public class MainActivity extends Activity {
         private String chUrl;
         private android.app.Dialog dlg;
         private Runnable resumeAction;
-        private Paint pWood, pWoodDark, pPanel, pGrill, pGold, pWave, pBtn, pIcon, pText, pDial;
+        private Paint pWood, pWoodDark, pPanel, pGrill, pGold, pWave, pBtn, pIcon, pText, pDial, pSel;
         private RectF tmp = new RectF();
         private long closeUntil = 0;
+        private long optsUntil = 0;
+        private int popupSel = 0;
         private float btnX, btnY, btnR, clsX, clsY;
         public RadioPopupView(android.content.Context c, String name, String url, android.app.Dialog d) {
             super(c);
@@ -399,6 +421,7 @@ public class MainActivity extends Activity {
             pText.setColor(Color.WHITE);
             pText.setTextAlign(Paint.Align.CENTER);
             pText.setFakeBoldText(true);
+            pSel = mkPaint(0xFFFFD977, Paint.Style.STROKE);
         }
         public RadioPopupView(android.content.Context c, String name, String url, android.app.Dialog d, Runnable resume) {
             this(c, name, url, d);
@@ -409,6 +432,18 @@ public class MainActivity extends Activity {
             pp.setColor(color);
             pp.setStyle(style);
             return pp;
+        }
+        void showOptsTemp() {
+            optsUntil = android.os.SystemClock.elapsedRealtime() + 2500;
+            invalidate();
+        }
+        void remoteKey(int kc) {
+            if (kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT || kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                popupSel = (popupSel + (kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1) + 2) % 2;
+            } else if (kc == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
+                if (popupSel == 0) toggle(); else closeAll();
+            }
+            showOptsTemp();
         }
         private boolean playing() { return RadioService.running; }
         @Override
@@ -476,6 +511,8 @@ public class MainActivity extends Activity {
             btnR = 26 * d;
             btnX = w - 30 * d - btnR;
             btnY = 30 * d;
+            boolean optsVis = android.os.SystemClock.elapsedRealtime() < optsUntil;
+            if (optsVis) {
             boolean stopping = now < closeUntil;
             pBtn.setColor(playing() ? 0xFFC62828 : 0xFF2E7D32);
             cv.drawCircle(btnX, btnY, btnR, pBtn);
@@ -507,6 +544,10 @@ public class MainActivity extends Activity {
             pIcon.setColor(Color.WHITE);
             cv.drawLine(clsX - 7 * d, clsY - 7 * d, clsX + 7 * d, clsY + 7 * d, pIcon);
             cv.drawLine(clsX + 7 * d, clsY - 7 * d, clsX - 7 * d, clsY + 7 * d, pIcon);
+            pSel.setStrokeWidth(3 * d);
+            if (popupSel == 0) cv.drawCircle(btnX, btnY, btnR + 5 * d, pSel);
+            else cv.drawCircle(clsX, clsY, clsR + 5 * d, pSel);
+            }
             pText.setTextSize(12 * d);
             pText.setColor(0xFFCFE8DF);
             cv.drawText(playing() ? "ఆగించడానికి నొక్కండి" : "ప్లే చేయడానికి నొక్కండి",
@@ -516,10 +557,15 @@ public class MainActivity extends Activity {
         @Override
         public boolean onTouchEvent(android.view.MotionEvent ev) {
             if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                float cdx = ev.getX() - clsX, cdy = ev.getY() - clsY;
-                if (cdx * cdx + cdy * cdy <= btnR * btnR * 1.6f) { closeAll(); return true; }
-                float dx = ev.getX() - btnX, dy = ev.getY() - btnY;
-                if (dx * dx + dy * dy <= btnR * btnR * 1.6f) { toggle(); return true; }
+                showOptsTemp();
+                boolean optsVis = android.os.SystemClock.elapsedRealtime() < optsUntil;
+                if (optsVis) {
+                    float cdx = ev.getX() - clsX, cdy = ev.getY() - clsY;
+                    if (cdx * cdx + cdy * cdy <= btnR * btnR * 1.6f) { closeAll(); return true; }
+                    float dx = ev.getX() - btnX, dy = ev.getY() - btnY;
+                    if (dx * dx + dy * dy <= btnR * btnR * 1.6f) { toggle(); return true; }
+                }
+                return true;
             }
             return false;
         }
@@ -1266,7 +1312,7 @@ public class MainActivity extends Activity {
     private void showBarTemp() {
         bar.setVisibility(View.VISIBLE);
         uiHandler.removeCallbacks(hideBarRun);
-        uiHandler.postDelayed(hideBarRun, 3500);
+        uiHandler.postDelayed(hideBarRun, 2500);
     }
 
     private final Runnable hideBarRun = new Runnable() {
@@ -1387,6 +1433,69 @@ public class MainActivity extends Activity {
                 if (fb != null) fb.requestFocus();
             }
         }, 150);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && mode == 5) {
+            int kc = event.getKeyCode();
+            boolean handled = false;
+            if (kc == android.view.KeyEvent.KEYCODE_DPAD_UP || kc == android.view.KeyEvent.KEYCODE_DPAD_DOWN) handled = true;
+            else if (kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT || kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (ctrlBar != null && ctrlBar.getVisibility() == View.VISIBLE) cycleCtrl(kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                handled = true;
+            } else if (kc == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
+                if (ctrlBar != null && ctrlBar.getVisibility() == View.VISIBLE) {
+                    Button b = curCtrlBtn();
+                    if (b != null) { b.requestFocus(); b.performClick(); }
+                } else if (btnPP != null) btnPP.performClick();
+                handled = true;
+            } else if (kc == android.view.KeyEvent.KEYCODE_BACK) {
+                if (ctrlBar != null && ctrlBar.getVisibility() == View.VISIBLE) {
+                    if (uiHandler != null) { uiHandler.removeCallbacks(ctrlHideRun); uiHandler.post(ctrlHideRun); }
+                } else if (closeBtnRef != null) closeBtnRef.performClick();
+                handled = true;
+            } else if (kc == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || kc == android.view.KeyEvent.KEYCODE_HEADSETHOOK) {
+                if (btnPP != null) btnPP.performClick();
+                handled = true;
+            } else if (kc == android.view.KeyEvent.KEYCODE_MEDIA_STOP) {
+                if (closeBtnRef != null) closeBtnRef.performClick();
+                handled = true;
+            }
+            if (handled) {
+                showCtrlTemp();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private Button[] ctrlBtns() {
+        java.util.ArrayList<Button> ls = new java.util.ArrayList<Button>();
+        if (btnRew != null) ls.add(btnRew);
+        if (btnPP != null) ls.add(btnPP);
+        if (btnFf != null) ls.add(btnFf);
+        if (fullBtn != null) ls.add(fullBtn);
+        if (scrBtnRef != null) ls.add(scrBtnRef);
+        if (gearBtnRef != null) ls.add(gearBtnRef);
+        if (closeBtnRef != null) ls.add(closeBtnRef);
+        if (floatCloseBtn != null && RadioService.running) ls.add(floatCloseBtn);
+        return ls.toArray(new Button[0]);
+    }
+
+    private void cycleCtrl(int dir) {
+        Button[] bs = ctrlBtns();
+        if (bs.length == 0) return;
+        if (ctrlIdx < 0 || ctrlIdx >= bs.length) ctrlIdx = 1 % bs.length;
+        ctrlIdx = (ctrlIdx + dir + bs.length) % bs.length;
+        bs[ctrlIdx].requestFocus();
+    }
+
+    private Button curCtrlBtn() {
+        Button[] bs = ctrlBtns();
+        if (bs.length == 0) return null;
+        if (ctrlIdx < 0 || ctrlIdx >= bs.length) ctrlIdx = 1 % bs.length;
+        return bs[ctrlIdx];
     }
 
     @Override
@@ -1775,7 +1884,16 @@ public class MainActivity extends Activity {
 
     private void updateFloatClose() {
         if (floatCloseBtn == null) return;
-        floatCloseBtn.setVisibility(RadioService.running ? View.VISIBLE : View.GONE);
+        boolean show = RadioService.running
+                && android.os.SystemClock.elapsedRealtime() < floatCloseUntil;
+        floatCloseBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private void armFloatClose() {
+        if (RadioService.running) {
+            floatCloseUntil = android.os.SystemClock.elapsedRealtime() + 2500;
+            updateFloatClose();
+        }
     }
 
     private void showCtrlTemp() {
@@ -1783,8 +1901,9 @@ public class MainActivity extends Activity {
         ctrlBar.setVisibility(View.VISIBLE);
         if (uiHandler != null) {
             uiHandler.removeCallbacks(ctrlHideRun);
-            uiHandler.postDelayed(ctrlHideRun, 2000);
+            uiHandler.postDelayed(ctrlHideRun, 2500);
         }
+        armFloatClose();
     }
 
     private Button ctrlBtn(String t) {
@@ -1950,17 +2069,20 @@ public class MainActivity extends Activity {
         ctrlBar.addView(btnFf, new LinearLayout.LayoutParams(cbp));
         ctrlBar.addView(fullBtn, new LinearLayout.LayoutParams(cbp));
         Button scrBtn = ctrlBtn("స్క్రీన్");
+        scrBtnRef = scrBtn;
         LinearLayout.LayoutParams cbp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f);
         ctrlBar.addView(scrBtn, cbp2);
         scrBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openScreenSettings(); }
         });
         Button gearBtn = ctrlBtn("\u2699");
+        gearBtnRef = gearBtn;
         ctrlBar.addView(gearBtn, new LinearLayout.LayoutParams(cbp));
         gearBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openSiteList(); }
         });
         Button closeBtn = ctrlBtn("\u2715");
+        closeBtnRef = closeBtn;
         closeBtn.setTextSize(14);
         closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         ctrlBar.addView(closeBtn, new LinearLayout.LayoutParams(cbp));
@@ -2139,7 +2261,12 @@ public class MainActivity extends Activity {
         showMode(0);
         loadAppData();
         uiHandler.postDelayed(new Runnable() {
-            public void run() { updateFloatClose(); uiHandler.postDelayed(this, 1000); }
+            public void run() {
+                if (RadioService.running && !floatCloseWasRunning) { floatCloseWasRunning = true; armFloatClose(); }
+                else if (!RadioService.running) floatCloseWasRunning = false;
+                updateFloatClose();
+                uiHandler.postDelayed(this, 1000);
+            }
         }, 1000);
     }
 
