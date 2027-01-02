@@ -174,6 +174,10 @@ public class MainActivity extends Activity {
     private String nativeUrl = null;
     private String lastPlayedUrl = null;
     private String lastRadioLabel = null;
+    private String lastTvName = null;
+    private boolean tvNotifOn = false;
+    private final java.util.HashMap<Button,String> audioSongBtns = new java.util.HashMap<Button,String>();
+    private final java.util.HashMap<Button,String> videoSongBtns = new java.util.HashMap<Button,String>();
     private java.util.HashMap<String, Button> tvBtnMap = new java.util.HashMap<String, Button>();
     private java.util.HashMap<String, Button> entBtnMap = new java.util.HashMap<String, Button>();
     private java.util.HashMap<String, Button> newsBtnMap = new java.util.HashMap<String, Button>();
@@ -328,6 +332,7 @@ public class MainActivity extends Activity {
         } else {
             RadioService.wv.loadDataWithBaseURL(null, radioPlayerHtml(url), "text/html", "UTF-8", null);
         }
+        RadioService.setNowPlaying(lastRadioLabel != null ? lastRadioLabel : "రేడియో");
     }
 
     private String radioHlsHtml(String url) {
@@ -348,6 +353,7 @@ public class MainActivity extends Activity {
         String url = null;
         for (String[] r : RADIO_QUICK) if (r[0].equals(label)) url = r[1];
         if (url == null) return;
+        lastRadioLabel = label;
         startRadioPlay();
         loadRadioUrl(url);
         radioStopBtn.setText("OFF");
@@ -390,6 +396,7 @@ public class MainActivity extends Activity {
             }
         });
         dlg.show();
+        pv.post(new Runnable() { public void run() { pv.requestFocus(); } });
     }
 
     private class RadioPopupView extends View {
@@ -401,8 +408,11 @@ public class MainActivity extends Activity {
         private RectF tmp = new RectF();
         private long closeUntil = 0;
         private long optsUntil = 0;
-        private int popupSel = 0;
+        private int popupSel = 1;
         private float btnX, btnY, btnR, clsX, clsY;
+        private float prevX, prevY, nextX, nextY;
+        private float seekL, seekR, seekY;
+        private float scrubF = -1f;
         public RadioPopupView(android.content.Context c, String name, String url, android.app.Dialog d) {
             super(c);
             chName = name;
@@ -422,6 +432,9 @@ public class MainActivity extends Activity {
             pText.setTextAlign(Paint.Align.CENTER);
             pText.setFakeBoldText(true);
             pSel = mkPaint(0xFFFFD977, Paint.Style.STROKE);
+            setClickable(true);
+            setFocusable(true);
+            setFocusableInTouchMode(true);
         }
         public RadioPopupView(android.content.Context c, String name, String url, android.app.Dialog d, Runnable resume) {
             this(c, name, url, d);
@@ -439,13 +452,52 @@ public class MainActivity extends Activity {
         }
         void remoteKey(int kc) {
             if (kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT || kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
-                popupSel = (popupSel + (kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1) + 2) % 2;
+                popupSel = (popupSel + (kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1) + 4) % 4;
             } else if (kc == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
-                if (popupSel == 0) toggle(); else closeAll();
+                activateSel();
             }
             showOptsTemp();
         }
-        private boolean playing() { return RadioService.running; }
+        private void activateSel() {
+            if (popupSel == 0) doPrev();
+            else if (popupSel == 1) toggle();
+            else if (popupSel == 2) doNext();
+            else closeAll();
+        }
+        private void doPrev() {
+            if (RadioService.mpReady()) { RadioService.prevSong(); return; }
+            if (RadioService.qIds != null && !RadioService.qIds.isEmpty()) { jumpTo(-1); return; }
+            switchChannel(-1);
+        }
+        private void doNext() {
+            if (RadioService.mpReady()) { RadioService.skipSong(); return; }
+            if (RadioService.qIds != null && !RadioService.qIds.isEmpty()) { jumpTo(1); return; }
+            switchChannel(1);
+        }
+        private void jumpTo(int dir) {
+            if (!RadioService.running) startRadioPlay();
+            int n = RadioService.qIds.size();
+            int t = (RadioService.qIndex + dir + n) % n;
+            RadioService.playDirect(RadioService.qIds, RadioService.qNames, t);
+        }
+        private void switchChannel(int dir) {
+            int idx = -1;
+            for (int i = 0; i < RADIO_QUICK.length; i++) {
+                if (RADIO_QUICK[i][0].equals(chName)) { idx = i; break; }
+            }
+            if (idx < 0) return;
+            int ni = (idx + dir + RADIO_QUICK.length) % RADIO_QUICK.length;
+            chName = RADIO_QUICK[ni][0];
+            chUrl = RADIO_QUICK[ni][1];
+            startRadioPlay();
+            loadRadioUrl(chUrl);
+            radioStopBtn.setText("OFF");
+            lastRadioLabel = chName;
+        }
+        private boolean playing() {
+            if (RadioService.directMode) return RadioService.mpIsPlaying() || RadioService.loadingSong;
+            return RadioService.running;
+        }
         @Override
         protected void onDraw(Canvas cv) {
             int w = getWidth(), h = getHeight();
@@ -454,7 +506,20 @@ public class MainActivity extends Activity {
             pText.setTextSize(16 * d);
             pText.setTextAlign(Paint.Align.LEFT);
             pText.setColor(Color.WHITE);
-            cv.drawText(chName, 18 * d, 26 * d, pText);
+            String dispName = chName;
+            if (RadioService.directMode) {
+                String cn = RadioService.currentSongName();
+                if (cn != null) dispName = cn;
+            }
+            android.text.TextPaint tp = new android.text.TextPaint(pText);
+            CharSequence en = android.text.TextUtils.ellipsize(dispName, tp, w - 70 * d, android.text.TextUtils.TruncateAt.END);
+            cv.drawText(en.toString(), 40 * d, 26 * d, pText);
+            if (RadioService.loadingSong) {
+                pText.setTextAlign(Paint.Align.CENTER);
+                pText.setTextSize(12 * d);
+                pText.setColor(0xFFFFD977);
+                cv.drawText("కొత్త పాట లోడ్ అవుతోంది...", w / 2f, 46 * d, pText);
+            }
             pText.setTextAlign(Paint.Align.CENTER);
             tmp.set(w * 0.06f, h * 0.26f, w * 0.94f, h * 0.90f);
             cv.drawRoundRect(tmp, 16 * d, 16 * d, pWood);
@@ -464,26 +529,47 @@ public class MainActivity extends Activity {
             float bodyR = w * 0.94f - 8 * d, bodyB = h * 0.90f - 8 * d;
             float bodyCy = (bodyT + bodyB) / 2f;
             float sx = bodyL + (bodyR - bodyL) * 0.26f;
-            float sy = bodyCy;
-            float sr = (bodyB - bodyT) * 0.30f;
+            float sy = bodyT + (bodyB - bodyT) * 0.42f;
+            float sr = (bodyB - bodyT) * 0.24f;
             cv.drawCircle(sx, sy, sr, pGrill);
+            long now = System.currentTimeMillis();
+            float pulse = playing() ? 1f + 0.035f * (float) Math.sin(now / 260.0) : 1f;
             pGold.setStrokeWidth(2 * d);
             pGold.setAlpha(230);
             for (int i = 1; i <= 4; i++) {
-                cv.drawCircle(sx, sy, sr * i / 4.6f, pGold);
+                cv.drawCircle(sx, sy, sr * i / 4.6f * pulse, pGold);
             }
-            long now = System.currentTimeMillis();
             if (playing()) {
-                float phase = (now % 1300) / 1300f;
+                float phase = (now % 1600) / 1600f;
+                float glow = 0.5f + 0.5f * (float) Math.sin(now / 300.0);
+                Paint pGlow = mkPaint(0x22FFD977, Paint.Style.FILL);
+                cv.drawCircle(sx, sy, sr * (1.03f + 0.07f * glow), pGlow);
                 pWave.setStrokeWidth(3 * d);
-                for (int i = 0; i < 3; i++) {
-                    float ph = phase - i * 0.33f;
+                for (int i = 0; i < 4; i++) {
+                    float ph = phase - i * 0.25f;
                     if (ph < 0) ph += 1f;
-                    float rr = sr * (1.15f + ph * 0.85f);
-                    pWave.setAlpha((int) (200 * (1 - ph)));
+                    float rr = sr * (1.15f + ph * 0.95f);
+                    pWave.setAlpha((int) (190 * (1 - ph)));
+                    pWave.setStrokeWidth((3 - i * 0.4f) * d);
                     tmp.set(sx - rr, sy - rr, sx + rr, sy + rr);
-                    cv.drawArc(tmp, -50, 100, false, pWave);
-                    cv.drawArc(tmp, 130, 100, false, pWave);
+                    cv.drawArc(tmp, -55, 110, false, pWave);
+                    cv.drawArc(tmp, 125, 110, false, pWave);
+                }
+                float qx1 = bodyL + (bodyR - bodyL) * 0.55f, qx2 = bodyL + (bodyR - bodyL) * 0.86f;
+                float qy1 = bodyT + (bodyB - bodyT) * 0.20f, qy2 = bodyT + (bodyB - bodyT) * 0.48f;
+                Paint pScr = mkPaint(0xFF26150A, Paint.Style.FILL);
+                tmp.set(qx1, qy1, qx2, qy2);
+                cv.drawRoundRect(tmp, 5 * d, 5 * d, pScr);
+                Paint pEq = mkPaint(0xFF66BB6A, Paint.Style.FILL);
+                int nb = 6;
+                float bw = (qx2 - qx1) / (nb * 2f - 1f);
+                for (int bi = 0; bi < nb; bi++) {
+                    float fr = (now % 800) / 800f + bi * 0.13f;
+                    float maxh = (qy2 - qy1) - 8 * d;
+                    float bh2 = (float) (Math.abs(Math.sin(fr * Math.PI)) * maxh) + 2 * d;
+                    float bx = qx1 + bw * (bi * 2 + 0.5f);
+                    tmp.set(bx, qy2 - 4 * d - bh2, bx + bw, qy2 - 4 * d);
+                    cv.drawRoundRect(tmp, 2 * d, 2 * d, pEq);
                 }
             }
             tmp.set(bodyL + (bodyR - bodyL) * 0.50f, bodyT + 12 * d,
@@ -497,7 +583,7 @@ public class MainActivity extends Activity {
             cv.drawLine(nx, tmp.top, nx, tmp.bottom, pNeedle);
             Paint pKnob = mkPaint(0xFF33200E, Paint.Style.FILL);
             float kr = 9 * d;
-            float ky = bodyT + (bodyB - bodyT) * 0.66f;
+            float ky = bodyT + (bodyB - bodyT) * 0.56f;
             float kx1 = bodyL + (bodyR - bodyL) * 0.60f;
             float kx2 = bodyL + (bodyR - bodyL) * 0.80f;
             cv.drawCircle(kx1, ky, kr, pKnob);
@@ -508,46 +594,101 @@ public class MainActivity extends Activity {
                     ky + kr * (float) Math.sin(Math.toRadians(ang)), pGold);
             cv.drawLine(kx2, ky, kx2 + kr * (float) Math.cos(Math.toRadians(ang + 120)),
                     ky + kr * (float) Math.sin(Math.toRadians(ang + 120)), pGold);
-            btnR = 26 * d;
-            btnX = w - 30 * d - btnR;
-            btnY = 30 * d;
-            boolean optsVis = android.os.SystemClock.elapsedRealtime() < optsUntil;
-            if (optsVis) {
+            boolean chain = RadioService.mpReady();
+            btnR = 12 * d;
+            btnY = bodyT + (bodyB - bodyT) * 0.88f;
+            btnX = w * 0.50f;
+            prevX = w * 0.38f;
+            nextX = w * 0.62f;
+            prevY = nextY = btnY;
+            if (chain) {
+                seekL = bodyL + 24 * d;
+                seekR = bodyR - 24 * d;
+                seekY = bodyT + (bodyB - bodyT) * 0.74f;
+                int durMs2 = RadioService.durMs();
+                int posMs2 = RadioService.posMs();
+                float frac = durMs2 > 0 ? Math.max(0f, Math.min(1f, (scrubF >= 0f ? scrubF : posMs2 / (float) durMs2))) : 0f;
+                Paint pTrack = mkPaint(0x66331F0E, Paint.Style.FILL);
+                tmp.set(seekL, seekY - 2.5f * d, seekR, seekY + 2.5f * d);
+                cv.drawRoundRect(tmp, 2.5f * d, 2.5f * d, pTrack);
+                if (frac > 0.003f) {
+                    pGold.setStyle(Paint.Style.FILL);
+                    pGold.setAlpha(255);
+                    tmp.set(seekL, seekY - 2.5f * d, seekL + (seekR - seekL) * frac, seekY + 2.5f * d);
+                    cv.drawRoundRect(tmp, 2.5f * d, 2.5f * d, pGold);
+                    pGold.setStyle(Paint.Style.STROKE);
+                }
+                pGold.setStyle(Paint.Style.STROKE);
+                pGold.setAlpha(255);
+                cv.drawCircle(seekL + (seekR - seekL) * frac, seekY, 7 * d, pGold);
+                if (durMs2 > 0) {
+                    pText.setTextAlign(Paint.Align.LEFT);
+                    pText.setTextSize(10 * d);
+                    pText.setColor(0xFFCFE8DF);
+                    cv.drawText(fmtT(posMs2), seekL, seekY + 15 * d, pText);
+                    pText.setTextAlign(Paint.Align.RIGHT);
+                    cv.drawText("-" + fmtT(Math.max(0, durMs2 - posMs2)), seekR, seekY + 15 * d, pText);
+                    pText.setTextAlign(Paint.Align.CENTER);
+                }
+            }
             boolean stopping = now < closeUntil;
             pBtn.setColor(playing() ? 0xFFC62828 : 0xFF2E7D32);
             cv.drawCircle(btnX, btnY, btnR, pBtn);
             pIcon.setStyle(Paint.Style.STROKE);
-            pIcon.setStrokeWidth(3 * d);
+            pIcon.setStrokeWidth(2.5f * d);
             pIcon.setColor(Color.WHITE);
             if (stopping) {
-                cv.drawLine(btnX - 9 * d, btnY - 9 * d, btnX + 9 * d, btnY + 9 * d, pIcon);
-                cv.drawLine(btnX + 9 * d, btnY - 9 * d, btnX - 9 * d, btnY + 9 * d, pIcon);
+                cv.drawLine(btnX - 4 * d, btnY - 4 * d, btnX + 4 * d, btnY + 4 * d, pIcon);
+                cv.drawLine(btnX + 4 * d, btnY - 4 * d, btnX - 4 * d, btnY + 4 * d, pIcon);
             } else if (playing()) {
                 pIcon.setStyle(Paint.Style.FILL);
-                cv.drawRect(btnX - 8 * d, btnY - 8 * d, btnX + 8 * d, btnY + 8 * d, pIcon);
+                cv.drawRect(btnX - 3.5f * d, btnY - 3.5f * d, btnX + 3.5f * d, btnY + 3.5f * d, pIcon);
             } else {
                 pIcon.setStyle(Paint.Style.FILL);
                 android.graphics.Path tri = new android.graphics.Path();
-                tri.moveTo(btnX - 7 * d, btnY - 10 * d);
-                tri.lineTo(btnX - 7 * d, btnY + 10 * d);
-                tri.lineTo(btnX + 11 * d, btnY);
+                tri.moveTo(btnX - 3 * d, btnY - 5 * d);
+                tri.lineTo(btnX - 3 * d, btnY + 5 * d);
+                tri.lineTo(btnX + 6 * d, btnY);
                 tri.close();
                 cv.drawPath(tri, pIcon);
             }
-            float clsR = 20 * d;
-            clsX = 24 * d + clsR;
-            clsY = btnY;
+            pBtn.setColor(0xFF6D4C41);
+            cv.drawCircle(prevX, prevY, btnR, pBtn);
+            cv.drawCircle(nextX, nextY, btnR, pBtn);
+            pIcon.setStyle(Paint.Style.FILL);
+            pIcon.setColor(Color.WHITE);
+            android.graphics.Path pb = new android.graphics.Path();
+            pb.moveTo(prevX - 4 * d, prevY - 5 * d);
+            pb.lineTo(prevX - 4 * d, prevY + 5 * d);
+            pb.lineTo(prevX + 4 * d, prevY);
+            pb.close();
+            cv.drawPath(pb, pIcon);
+            cv.drawRect(prevX - 6.5f * d, prevY - 5 * d, prevX - 4.5f * d, prevY + 5 * d, pIcon);
+            android.graphics.Path nb = new android.graphics.Path();
+            nb.moveTo(nextX + 4 * d, nextY - 5 * d);
+            nb.lineTo(nextX + 4 * d, nextY + 5 * d);
+            nb.lineTo(nextX - 4 * d, nextY);
+            nb.close();
+            cv.drawPath(nb, pIcon);
+            cv.drawRect(nextX + 4.5f * d, nextY - 5 * d, nextX + 6.5f * d, nextY + 5 * d, pIcon);
+            float clsR = 9 * d;
+            clsX = 14 * d + clsR;
+            clsY = 16 * d;
             pBtn.setColor(0xFFB3261E);
             cv.drawCircle(clsX, clsY, clsR, pBtn);
             pIcon.setStyle(Paint.Style.STROKE);
-            pIcon.setStrokeWidth(3.5f * d);
+            pIcon.setStrokeWidth(2.5f * d);
             pIcon.setColor(Color.WHITE);
-            cv.drawLine(clsX - 7 * d, clsY - 7 * d, clsX + 7 * d, clsY + 7 * d, pIcon);
-            cv.drawLine(clsX + 7 * d, clsY - 7 * d, clsX - 7 * d, clsY + 7 * d, pIcon);
+            cv.drawLine(clsX - 4 * d, clsY - 4 * d, clsX + 4 * d, clsY + 4 * d, pIcon);
+            cv.drawLine(clsX + 4 * d, clsY - 4 * d, clsX - 4 * d, clsY + 4 * d, pIcon);
             pSel.setStrokeWidth(3 * d);
-            if (popupSel == 0) cv.drawCircle(btnX, btnY, btnR + 5 * d, pSel);
-            else cv.drawCircle(clsX, clsY, clsR + 5 * d, pSel);
-            }
+            float hx = btnX, hy = btnY;
+            float selR = btnR;
+            if (popupSel == 0) { hx = prevX; hy = prevY; }
+            else if (popupSel == 1) { hx = btnX; hy = btnY; }
+            else if (popupSel == 2) { hx = nextX; hy = nextY; }
+            else { hx = clsX; hy = clsY; selR = clsR; }
+            cv.drawCircle(hx, hy, selR + 4 * d, pSel);
             pText.setTextSize(12 * d);
             pText.setColor(0xFFCFE8DF);
             cv.drawText(playing() ? "ఆగించడానికి నొక్కండి" : "ప్లే చేయడానికి నొక్కండి",
@@ -556,20 +697,68 @@ public class MainActivity extends Activity {
         }
         @Override
         public boolean onTouchEvent(android.view.MotionEvent ev) {
-            if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                showOptsTemp();
-                boolean optsVis = android.os.SystemClock.elapsedRealtime() < optsUntil;
-                if (optsVis) {
-                    float cdx = ev.getX() - clsX, cdy = ev.getY() - clsY;
-                    if (cdx * cdx + cdy * cdy <= btnR * btnR * 1.6f) { closeAll(); return true; }
-                    float dx = ev.getX() - btnX, dy = ev.getY() - btnY;
-                    if (dx * dx + dy * dy <= btnR * btnR * 1.6f) { toggle(); return true; }
+            float td = getResources().getDisplayMetrics().density;
+            int act = ev.getActionMasked();
+            float px = ev.getX(), py = ev.getY();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                if (RadioService.mpReady() && seekR > seekL
+                        && py > seekY - 20 * td && py < seekY + 20 * td
+                        && px > seekL - 12 * td && px < seekR + 12 * td) {
+                    scrubF = Math.max(0f, Math.min(1f, (px - seekL) / (seekR - seekL)));
+                    return true;
                 }
+                if (hitC(px, py, clsX, clsY, td)) { closeAll(); return true; }
+                if (hitC(px, py, prevX, prevY, td)) { doPrev(); return true; }
+                if (hitC(px, py, btnX, btnY, td)) { toggle(); return true; }
+                if (hitC(px, py, nextX, nextY, td)) { doNext(); return true; }
+                return true;
+            }
+            if (act == android.view.MotionEvent.ACTION_MOVE && scrubF >= 0f) {
+                scrubF = Math.max(0f, Math.min(1f, (px - seekL) / (seekR - seekL)));
+                return true;
+            }
+            if ((act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) && scrubF >= 0f) {
+                int dur2 = RadioService.durMs();
+                if (dur2 > 0) RadioService.seekTo((int) (scrubF * dur2));
+                scrubF = -1f;
                 return true;
             }
             return false;
         }
+        private boolean hitC(float px, float py, float tx, float ty, float td) {
+            float dx = px - tx, dy = py - ty;
+            return dx * dx + dy * dy <= 24 * td * 24 * td;
+        }
+        private String fmtT(int ms) {
+            int sec = Math.max(0, ms) / 1000;
+            return (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+        }
+        @Override
+        public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+            if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                    || keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                popupSel = (popupSel + (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1) + 4) % 4;
+                showOptsTemp();
+                return true;
+            }
+            if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                    || keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
+                showOptsTemp();
+                activateSel();
+                return true;
+            }
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                if (dlg != null) dlg.dismiss();
+                return true;
+            }
+            return super.onKeyDown(keyCode, event);
+        }
         private void toggle() {
+            if (RadioService.mpReady()) {
+                RadioService.togglePlay();
+                invalidate();
+                return;
+            }
             if (RadioService.running) {
                 if (RadioService.wv != null && RadioService.wv.getParent() instanceof android.view.ViewGroup) {
                     ((android.view.ViewGroup) RadioService.wv.getParent()).removeView(RadioService.wv);
@@ -581,7 +770,10 @@ public class MainActivity extends Activity {
                 closeUntil = System.currentTimeMillis() + 800;
             } else {
                 startRadioPlay();
-                if (resumeAction != null) {
+                if (RadioService.directMode && RadioService.qIds != null && !RadioService.qIds.isEmpty()) {
+                    RadioService.playDirect(RadioService.qIds, RadioService.qNames, RadioService.qIndex);
+                    radioStopBtn.setText("OFF");
+                } else if (resumeAction != null) {
                     resumeAction.run();
                     radioStopBtn.setText("OFF");
                 } else if (chUrl != null) {
@@ -677,9 +869,10 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(14);
+        b.setTextSize(11);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.WHITE);
+        b.setShadowLayer(2.5f, 0f, 0f, Color.BLACK);
         b.setBackground(focusBg(color));
         focusify(b);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
@@ -693,9 +886,12 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(12);
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setTextSize(11);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.WHITE);
+        b.setShadowLayer(2.5f, 0f, 0f, Color.BLACK);
         b.setBackground(focusBg(color));
         b.setMinimumHeight(0);
         b.setMinWidth(0);
@@ -728,21 +924,21 @@ public class MainActivity extends Activity {
             col.addView(h);
         }
         Button firstB = null;
-        for (int i = 0; i < names.length; i += 2) {
+        for (int i = 0; i < names.length; i += 4) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < 4; k++) {
                 final int idx = i + k;
                 if (idx < names.length) {
                     final String url = urls[idx];
                     Button b = makeChannelRow(names[idx], ROW_COLORS[idx % ROW_COLORS.length]);
                     b.setOnClickListener(new View.OnClickListener() {
-                        public void onClick(View v) { openChannel(url); }
+                        public void onClick(View v) { openChannel(names[idx], url); }
                     });
                     if (btnMap != null) btnMap.put(url, b);
                     if (firstB == null) firstB = b;
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                            0, dip(52), 1f);
                     lp.setMargins(12, 8, 12, 8);
                     row.addView(b, lp);
                 } else {
@@ -790,7 +986,7 @@ public class MainActivity extends Activity {
                     if (btnMap != null) btnMap.put(label, b);
                     if (firstR == null) firstR = b;
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                            0, dip(52), 1f);
                     lp.setMargins(12, 8, 12, 8);
                     row.addView(b, lp);
                 } else {
@@ -1022,9 +1218,16 @@ public class MainActivity extends Activity {
         if (si >= ids.size()) si = 0;
         String html = songsHtml(ids, names, si, audio);
         if (audio) {
+            nativeStop();
+            if (chWv != null) {
+                try { chWv.stopLoading(); chWv.loadUrl("about:blank"); } catch (Exception e) { }
+                chWv.onPause();
+                chWv.setVisibility(View.GONE);
+            }
             songPlaying = true;
             startRadioPlay();
             RadioService.playDirect(ids, names, si);
+            refreshSongMarks();
             radioStopBtn.setText("OFF");
             final int fFi = fi, fSi = si;
             showRadioPopup(names.get(fSi), null, new Runnable() {
@@ -1060,7 +1263,9 @@ public class MainActivity extends Activity {
         if (ids == null || ids.isEmpty()) return;
         int i = Math.max(0, Math.min(start, ids.size() - 1));
         mode = 5;
-        if (songPlaying) { RadioService.stopRadio(); songPlaying = false; }
+        if (songPlaying) { RadioService.stopRadio(); songPlaying = false; radioStopBtn.setText("ON"); }
+        ensureMediaService();
+        RadioService.setNowPlaying(names.get(i));
         entList.setVisibility(View.GONE);
         newsList.setVisibility(View.GONE);
         vidList.setVisibility(View.GONE);
@@ -1071,6 +1276,7 @@ public class MainActivity extends Activity {
         setRadioViewVisible(false);
         radioLoading.setVisibility(View.GONE);
         nativeStop();
+        if (closeBtnRef != null) { closeBtnRef.setVisibility(View.VISIBLE); if (uiHandler != null) { uiHandler.removeCallbacks(hideBarRun); uiHandler.postDelayed(hideBarRun, 2500); } }
         lockBtn.setVisibility(View.GONE);
         try { chWv.getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { }
         StringBuilder isb = new StringBuilder();
@@ -1110,7 +1316,7 @@ public class MainActivity extends Activity {
         sb.append("v.addEventListener('timeupdate',upT);v.addEventListener('play',show);v.addEventListener('pause',show);");
         sb.append("document.addEventListener('click',function(ev){if(ev.target.tagName!=='INPUT'&&ev.target.tagName!=='BUTTON')show();});");
         sb.append("document.addEventListener('touchstart',function(){show();});");
-        sb.append("function next(){i=(i+1)%ids.length;ti.textContent=ns[i];v.src=B+ids[i]+'.mp4';v.play();show();}");
+        sb.append("function next(){i=(i+1)%ids.length;ti.textContent=ns[i];try{paramapp.vidTitle(ns[i]);}catch(e){}v.src=B+ids[i]+'.mp4';v.play();show();}");
         sb.append("function err(){try{paramapp.vidError(ids[i]);}catch(e){}}");
         sb.append("show();</script></body></html>");
         chWv.loadDataWithBaseURL("https://www.youtube.com/", sb.toString(), "text/html", "UTF-8", null);
@@ -1126,6 +1332,13 @@ public class MainActivity extends Activity {
             final String f = id;
             runOnUiThread(new Runnable() {
                 public void run() { openYtExternal(f, true); }
+            });
+        }
+        @android.webkit.JavascriptInterface
+        public void vidTitle(final String n) {
+            if (n == null || n.length() == 0) return;
+            runOnUiThread(new Runnable() {
+                public void run() { RadioService.setNowPlaying(n); }
             });
         }
     }
@@ -1196,6 +1409,7 @@ public class MainActivity extends Activity {
     private Button fillSongBoxes(LinearLayout target, final boolean audio) {
         if (target == null) return null;
         target.removeAllViews();
+        if (audio) audioSongBtns.clear(); else videoSongBtns.clear();
         if (songFolders.isEmpty()) {
             TextView t = new TextView(this);
             t.setText("పాటల జాబితా లోడ్ అవుతోంది...");
@@ -1218,10 +1432,11 @@ public class MainActivity extends Activity {
                 t.setPadding(dip(24), dip(8), dip(24), dip(8));
                 box.addView(t);
             } else {
-                for (int i = 0; i < sf.songs.size(); i += 2) {
+                int per = audio ? 3 : 4;
+                for (int i = 0; i < sf.songs.size(); i += per) {
                     LinearLayout row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.HORIZONTAL);
-                    for (int k = 0; k < 2; k++) {
+                    for (int k = 0; k < per; k++) {
                         final int idx = i + k;
                         if (idx < sf.songs.size()) {
                             final String sname = sf.songs.get(idx)[0];
@@ -1229,8 +1444,9 @@ public class MainActivity extends Activity {
                             b.setOnClickListener(new View.OnClickListener() {
                                 public void onClick(View v) { playSongs(fIdx, idx, audio); }
                             });
+                            if (audio) audioSongBtns.put(b, sname); else videoSongBtns.put(b, sname);
                             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                                    0, dip(34), 1f);
                             lp.setMargins(12, 8, 12, 8);
                             row.addView(b, lp);
                         } else {
@@ -1265,20 +1481,20 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         Button firstB = addVideoFolders(col, false);
-        for (int i = 0; i < ENT_NAMES.length; i += 2) {
+        for (int i = 0; i < ENT_NAMES.length; i += 4) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < 4; k++) {
                 final int idx = i + k;
                 if (idx < ENT_NAMES.length) {
                     final String url = ENT_URLS[idx];
                     Button b = makeChannelRow(ENT_NAMES[idx], ROW_COLORS[idx % ROW_COLORS.length]);
                     b.setOnClickListener(new View.OnClickListener() {
-                        public void onClick(View v) { openChannel(url); }
+                        public void onClick(View v) { openChannel(ENT_NAMES[idx], url); }
                     });
                     if (btnMap != null) btnMap.put(url, b);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                            0, dip(52), 1f);
                     lp.setMargins(12, 8, 12, 8);
                     row.addView(b, lp);
                 } else {
@@ -1311,13 +1527,15 @@ public class MainActivity extends Activity {
 
     private void showBarTemp() {
         bar.setVisibility(View.VISIBLE);
+        if (closeBtnRef != null) closeBtnRef.setVisibility(View.VISIBLE);
+        setCloseCorner(116);
         uiHandler.removeCallbacks(hideBarRun);
         uiHandler.postDelayed(hideBarRun, 2500);
     }
 
     private final Runnable hideBarRun = new Runnable() {
         public void run() {
-            if (mode == 5) bar.setVisibility(View.GONE);
+            if (mode == 5) { bar.setVisibility(View.GONE); if (closeBtnRef != null) closeBtnRef.setVisibility(View.GONE); }
         }
     };
 
@@ -1371,6 +1589,14 @@ public class MainActivity extends Activity {
         attachTries = 0;
         uiHandler.removeCallbacks(attachRadioRun);
         uiHandler.post(attachRadioRun);
+    }
+
+    private void ensureMediaService() {
+        if (!RadioService.running) {
+            Intent i = new Intent(this, RadioService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+            else startService(i);
+        }
     }
 
     private void showMode(int m) {
@@ -1440,7 +1666,10 @@ public class MainActivity extends Activity {
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && mode == 5) {
             int kc = event.getKeyCode();
             boolean handled = false;
-            if (kc == android.view.KeyEvent.KEYCODE_DPAD_UP || kc == android.view.KeyEvent.KEYCODE_DPAD_DOWN) handled = true;
+            if (kc == android.view.KeyEvent.KEYCODE_DPAD_UP || kc == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (ctrlBar != null && ctrlBar.getVisibility() == View.VISIBLE) cycleCtrl(kc == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+                handled = true;
+            }
             else if (kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT || kc == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (ctrlBar != null && ctrlBar.getVisibility() == View.VISIBLE) cycleCtrl(kc == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                 handled = true;
@@ -1520,12 +1749,28 @@ public class MainActivity extends Activity {
         return super.onKeyDown(keyCode, event);
     }
 
-    private void openChannel(String url) {
+    private void openChannel(String name, String url) {
         mode = 5;
         lastPlayedUrl = url;
+        lastTvName = name;
         if (prefs != null) prefs.edit().putString("last_tv", url).apply();
+        if (RadioService.running) {
+            RadioService.stopRadio();
+            songPlaying = false;
+            radioStopBtn.setText("ON");
+            updateFloatClose();
+        }
+        nativeStop();
+        if (chWv != null) {
+            try { chWv.stopLoading(); chWv.loadUrl("about:blank"); } catch (Exception e) { }
+            chWv.onPause();
+            chWv.setVisibility(View.GONE);
+        }
         if (TV_URL.equals(url)) lastList = 0;
         locked = false;
+        ensureMediaService();
+        RadioService.setNowPlaying(name != null ? name : "టీవీ");
+        tvNotifOn = true;
         entList.setVisibility(View.GONE);
         newsList.setVisibility(View.GONE);
         vidList.setVisibility(View.GONE);
@@ -1601,17 +1846,26 @@ public class MainActivity extends Activity {
     private void playNative(String url) {
         nativePlay = true;
         nativeUrl = url;
+        ensureMediaService();
+        RadioService.setNowPlaying(lastTvName != null ? lastTvName : "టీవీ");
+        tvNotifOn = true;
         bar.setVisibility(View.GONE);
         lockBtn.setVisibility(View.GONE);
         radioStopBtn.setVisibility(View.GONE);
         videoHolder.setVisibility(View.VISIBLE);
         videoHolder.setKeepScreenOn(true);
+        if (closeBtnRef != null) { closeBtnRef.setVisibility(View.VISIBLE); if (uiHandler != null) { uiHandler.removeCallbacks(hideBarRun); uiHandler.postDelayed(hideBarRun, 2500); } }
         videoView.stopPlayback();
-        if (videoView instanceof FillVideoView) ((FillVideoView) videoView).setScreenMode(screenMode);
+        if (videoView instanceof FillVideoView) ((FillVideoView) videoView).setScreenMode(0);
         videoView.setVideoURI(Uri.parse(url));
         videoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             public void onPrepared(MediaPlayer mp) {
                 mp.setLooping(true);
+                if (videoView instanceof FillVideoView) {
+                    ((FillVideoView) videoView).vW = mp.getVideoWidth();
+                    ((FillVideoView) videoView).vH = mp.getVideoHeight();
+                    ((FillVideoView) videoView).requestLayout();
+                }
                 videoView.start();
             }
         });
@@ -1623,7 +1877,7 @@ public class MainActivity extends Activity {
         });
         if (btnPP != null) btnPP.setText("\u23f8");
         videoView.start();
-        applyVideoLayout(false);
+        applyVideoLayout(true);
     }
 
     private void applyVideoLayout(boolean full) {
@@ -1649,6 +1903,15 @@ public class MainActivity extends Activity {
             fullBtn.setText("\u26f6");
         }
         if (videoView instanceof FillVideoView) ((FillVideoView) videoView).setFill(full);
+        if (videoView != null) {
+            FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) videoView.getLayoutParams();
+            if (vlp != null) {
+                vlp.width = full ? FrameLayout.LayoutParams.WRAP_CONTENT : FrameLayout.LayoutParams.MATCH_PARENT;
+                vlp.height = full ? FrameLayout.LayoutParams.WRAP_CONTENT : FrameLayout.LayoutParams.MATCH_PARENT;
+                vlp.gravity = Gravity.CENTER;
+                videoView.setLayoutParams(vlp);
+            }
+        }
         videoWrap.setLayoutParams(lp);
         showCtrlTemp();
     }
@@ -1882,6 +2145,62 @@ public class MainActivity extends Activity {
         updateFloatClose();
     }
 
+    // The lock-screen/notification close button: stop everything that is
+    // playing (native TV, WebView channels, songs) and return to the TV tab.
+    private void stopFromNotification() {
+        try {
+            if (nativePlay) nativeStop();
+            if (customView != null) {
+                exitImmersive();
+                setContentView(rootView);
+                View v = customView; customView = null;
+                ViewGroup parent = (ViewGroup) v.getParent();
+                if (parent != null) parent.removeView(v);
+                if (customCb != null) { customCb.onCustomViewHidden(); customCb = null; }
+            }
+            if (chWv != null) {
+                try { chWv.stopLoading(); chWv.loadUrl("about:blank"); } catch (Exception e) { }
+                chWv.onPause();
+                chWv.setVisibility(View.GONE);
+            }
+            if (tvWv != null) tvWv.onPause();
+            exitImmersive();
+            songPlaying = false;
+            RadioService.setNowPlaying(null);
+            if (mode == 5 || nativePlay) showMode(0);
+            else if (mode == 1) radioStopBtn.setText("ON");
+            updateFloatClose();
+        } catch (Exception e) { }
+        if (RadioService.running) RadioService.stopRadio(); else RadioService.clearState();
+    }
+
+    // Put a play/pause mark beside the song that is playing right now,
+    // in both the radio (audio) and the video song lists.
+    private void refreshSongMarks() {
+        String cur = null;
+        boolean playing = false;
+        if (RadioService.directMode) {
+            cur = RadioService.currentSongName();
+            playing = RadioService.mpIsPlaying() || RadioService.loadingSong;
+        } else if (RadioService.running && RadioService.nowTitle != null) {
+            cur = RadioService.nowTitle;
+            playing = true;
+        }
+        markList(audioSongBtns, cur, playing);
+        markList(videoSongBtns, cur, playing);
+    }
+
+    private void markList(java.util.HashMap<Button,String> map, String cur, boolean playing) {
+        for (java.util.Map.Entry<Button,String> e : map.entrySet()) {
+            Button b = e.getKey();
+            String n = e.getValue();
+            if (b == null || n == null) continue;
+            String want = (cur != null && n.equals(cur))
+                    ? ((playing ? "\u25B6\uFE0F " : "\u23F8\uFE0F ") + n) : n;
+            if (!want.contentEquals(b.getText())) b.setText(want);
+        }
+    }
+
     private void updateFloatClose() {
         if (floatCloseBtn == null) return;
         boolean show = RadioService.running
@@ -1896,13 +2215,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setCloseCorner(int bottomDp) {
+        if (closeBtnRef == null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) closeBtnRef.getLayoutParams();
+        lp.setMargins(0, 0, dip(24), dip(bottomDp));
+        closeBtnRef.setLayoutParams(lp);
+    }
+
     private void showCtrlTemp() {
         if (ctrlBar == null) return;
         ctrlBar.setVisibility(View.VISIBLE);
+        if (closeBtnRef != null) { closeBtnRef.setVisibility(View.VISIBLE); setCloseCorner(116); }
         if (uiHandler != null) {
             uiHandler.removeCallbacks(ctrlHideRun);
             uiHandler.postDelayed(ctrlHideRun, 2500);
         }
+        Button curB = curCtrlBtn();
+        if (curB != null) curB.requestFocus();
         armFloatClose();
     }
 
@@ -1912,13 +2241,28 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(14);
         b.setTextColor(Color.WHITE);
-        b.setBackground(focusBg(0x40000000));
+        b.setBackground(ctrlFocusBg());
         b.setPadding(0, 8, 0, 8);
         b.setMinimumWidth(0);
         b.setMinWidth(0);
         b.setMinimumHeight(0);
         focusify(b);
         return b;
+    }
+
+    private android.graphics.drawable.Drawable ctrlFocusBg() {
+        float d = getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable n = new android.graphics.drawable.GradientDrawable();
+        n.setColor(0x40000000);
+        n.setCornerRadius(6 * d);
+        android.graphics.drawable.GradientDrawable f = new android.graphics.drawable.GradientDrawable();
+        f.setColor(0x66FFD977);
+        f.setCornerRadius(6 * d);
+        f.setStroke(Math.round(4 * d), Color.parseColor("#FFD977"));
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, f);
+        sl.addState(new int[0], n);
+        return sl;
     }
 
     private void nativeStop() {
@@ -1931,7 +2275,9 @@ public class MainActivity extends Activity {
         }
         nativePlay = false;
         nativeFull = false;
+        tvNotifOn = false;
         if (uiHandler != null) uiHandler.removeCallbacks(hideFullRun);
+        if (closeBtnRef != null) closeBtnRef.setVisibility(View.GONE);
     }
 
     private void fallbackWeb(String url) {
@@ -1941,6 +2287,8 @@ public class MainActivity extends Activity {
         chWv.loadDataWithBaseURL("https://broadcastatlas.com/", playerHtml(url), "text/html", "UTF-8", null);
         chWv.onResume();
         chWv.setVisibility(View.VISIBLE);
+        if (closeBtnRef != null) closeBtnRef.setVisibility(View.VISIBLE);
+        RadioService.setNowPlaying(lastTvName != null ? lastTvName : "టీవీ");
         showBarTemp();
     }
 
@@ -1984,6 +2332,17 @@ public class MainActivity extends Activity {
                 });
             }
         };
+        RadioService.uiStopListener = new Runnable() {
+            public void run() { stopFromNotification(); }
+        };
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 701);
+                }
+            } catch (Exception e) { }
+        }
         screenMode = prefs.getInt("screen_mode", 0);
 
         LinearLayout root = new LinearLayout(this);
@@ -2068,7 +2427,7 @@ public class MainActivity extends Activity {
         ctrlBar.addView(btnPP, new LinearLayout.LayoutParams(cbp));
         ctrlBar.addView(btnFf, new LinearLayout.LayoutParams(cbp));
         ctrlBar.addView(fullBtn, new LinearLayout.LayoutParams(cbp));
-        Button scrBtn = ctrlBtn("స్క్రీన్");
+        Button scrBtn = ctrlBtn("\u25a4");
         scrBtnRef = scrBtn;
         LinearLayout.LayoutParams cbp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f);
         ctrlBar.addView(scrBtn, cbp2);
@@ -2081,30 +2440,44 @@ public class MainActivity extends Activity {
         gearBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openSiteList(); }
         });
-        Button closeBtn = ctrlBtn("\u2715");
-        closeBtnRef = closeBtn;
-        closeBtn.setTextSize(14);
-        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        ctrlBar.addView(closeBtn, new LinearLayout.LayoutParams(cbp));
-        closeBtn.setOnClickListener(new View.OnClickListener() {
+                closeBtnRef = new Button(this);
+        closeBtnRef.setText("\u2715");
+        closeBtnRef.setTextSize(20);
+        closeBtnRef.setTypeface(Typeface.DEFAULT_BOLD);
+        closeBtnRef.setTextColor(Color.WHITE);
+        focusify(closeBtnRef);
+        android.graphics.drawable.GradientDrawable cbg = new android.graphics.drawable.GradientDrawable();
+        cbg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        cbg.setCornerRadius(dip(14));
+        cbg.setColor(Color.parseColor("#D32F2F"));
+        cbg.setStroke(Math.round(2 * getResources().getDisplayMetrics().density), 0x88FFFFFF);
+        closeBtnRef.setBackground(cbg);
+        closeBtnRef.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 nativeStop();
                 if (chWv != null) {
-                    try { chWv.loadUrl("about:blank"); } catch (Exception e) { }
+                    try { chWv.stopLoading(); chWv.loadUrl("about:blank"); } catch (Exception e) { }
                     chWv.onPause();
                     chWv.setVisibility(View.GONE);
                 }
                 showMode(lastList);
             }
         });
+        closeBtnRef.setVisibility(View.GONE);
+        FrameLayout.LayoutParams cxp = new FrameLayout.LayoutParams(dip(52), dip(52), Gravity.BOTTOM | Gravity.END);
+        cxp.setMargins(0, 0, dip(24), dip(24));
+        videoWrap.addView(closeBtnRef, cxp);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM);
-        clp.setMargins(0, 0, 0, dip(18));
+        clp.setMargins(0, 0, 0, dip(44));
         videoWrap.addView(ctrlBar, clp);
         btnRew.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                try { int p = videoView.getCurrentPosition(); if (p > 10000) videoView.seekTo(p - 10000); } catch (Exception e) { }
+                try {
+                    if (videoView.getDuration() <= 0) toast("ఇది లైవ్ చానెల్, వెనక్కి వెళ్ళడం సాధ్యం కాదు");
+                    else { int p = videoView.getCurrentPosition(); if (p > 10000) videoView.seekTo(p - 10000); }
+                } catch (Exception e) { }
                 showCtrlTemp();
             }
         });
@@ -2119,7 +2492,10 @@ public class MainActivity extends Activity {
         });
         btnFf.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                try { videoView.seekTo(videoView.getCurrentPosition() + 10000); } catch (Exception e) { }
+                try {
+                    if (videoView.getDuration() <= 0) toast("ఇది లైవ్ చానెల్, ముందుకు వెళ్ళడం సాధ్యం కాదు");
+                    else videoView.seekTo(videoView.getCurrentPosition() + 10000);
+                } catch (Exception e) { }
                 showCtrlTemp();
             }
         });
@@ -2127,7 +2503,10 @@ public class MainActivity extends Activity {
             public void onClick(View v) { applyVideoLayout(!nativeFull); }
         });
         ctrlHideRun = new Runnable() {
-            public void run() { ctrlBar.setVisibility(View.GONE); }
+            public void run() {
+                ctrlBar.setVisibility(View.GONE);
+                if (closeBtnRef != null) { closeBtnRef.setVisibility(View.GONE); setCloseCorner(24); }
+            }
         };
         videoView.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, android.view.MotionEvent ev) {
@@ -2265,6 +2644,7 @@ public class MainActivity extends Activity {
                 if (RadioService.running && !floatCloseWasRunning) { floatCloseWasRunning = true; armFloatClose(); }
                 else if (!RadioService.running) floatCloseWasRunning = false;
                 updateFloatClose();
+                refreshSongMarks();
                 uiHandler.postDelayed(this, 1000);
             }
         }, 1000);
@@ -2281,7 +2661,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (nativePlay && videoView != null && videoView.isPlaying()) videoView.pause();
+        if (nativePlay && videoView != null && videoView.isPlaying() && !tvNotifOn) videoView.pause();
     }
 
     @Override
@@ -2336,6 +2716,7 @@ public class MainActivity extends Activity {
     private class FillVideoView extends VideoView {
         private boolean fill = false;
         private int screenMode = 0;
+        public int vW = 0, vH = 0;
         public FillVideoView(android.content.Context c) { super(c); }
         public void setFill(boolean f) { if (fill != f) { fill = f; requestLayout(); } }
         public void setScreenMode(int m) { if (screenMode != m) { screenMode = m; requestLayout(); } }
@@ -2344,22 +2725,22 @@ public class MainActivity extends Activity {
             super.onMeasure(wms, hms);
             if (!fill) return;
             int pw = View.MeasureSpec.getSize(wms), ph = View.MeasureSpec.getSize(hms);
-            int mw = getMeasuredWidth(), mh = getMeasuredHeight();
-            if (pw <= 0 || ph <= 0 || mw <= 0 || mh <= 0) return;
+            int vw = vW, vh = vH;
+            if (pw <= 0 || ph <= 0 || vw <= 0 || vh <= 0) return;
             if (screenMode == 2) { setMeasuredDimension(pw, ph); return; }
-            if (screenMode == 3 || screenMode == 4) {
-                double ar = (screenMode == 3) ? 16.0 / 9.0 : 4.0 / 3.0;
-                double bw, bh;
-                if (pw / (double) ph > ar) { bh = ph; bw = ph * ar; }
-                else { bw = pw; bh = pw / ar; }
-                double s = Math.min(bw / mw, bh / mh);
-                setMeasuredDimension((int) Math.round(mw * s), (int) Math.round(mh * s));
-                return;
+            double ar = (double) vw / vh;
+            if (screenMode == 3) ar = 16.0 / 9.0;
+            else if (screenMode == 4) ar = 4.0 / 3.0;
+            double boxar = (double) pw / ph;
+            int w, h;
+            if (screenMode == 0) {
+                if (boxar > ar) { w = pw; h = (int) Math.round(pw / ar); }
+                else { h = ph; w = (int) Math.round(ph * ar); }
+            } else {
+                if (boxar > ar) { h = ph; w = (int) Math.round(ph * ar); }
+                else { w = pw; h = (int) Math.round(pw / ar); }
             }
-            double sc = (screenMode == 1)
-                    ? Math.max((double) pw / mw, (double) ph / mh)
-                    : Math.min((double) pw / mw, (double) ph / mh);
-            setMeasuredDimension((int) Math.round(mw * sc), (int) Math.round(mh * sc));
+            setMeasuredDimension(w, h);
         }
     }
 
